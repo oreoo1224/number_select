@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/display-mode.js?v=20261107-1"></script>
   <title>로또 당첨번호 통계 | 행운설계소</title>
-  <meta name="description" content="로또 6/45 최근 10회와 1회부터의 전체 당첨번호 통계. 번호별 출현 횟수, 홀짝, 합계, 연속 번호를 확인하세요.">
+  <meta name="description" content="로또 6/45 당첨번호에 연속 번호가 나온 실제 비율을 이론 확률과 비교합니다. 최근 10회와 전체 회차의 번호별 출현, 홀짝, 합계도 확인할 수 있습니다.">
   <link rel="canonical" href="https://luckzip.com/lotto-statistics.html">
   <meta property="og:title" content="로또 당첨번호 통계 | 행운설계소">
-  <meta property="og:description" content="최근 10회 또는 1회부터의 당첨번호 통계를 확인하세요.">
+  <meta property="og:description" content="연속 번호의 실제 출현 비율과 이론 확률을 비교하고, 최근 10회와 전체 회차의 당첨번호를 살펴보세요.">
   <meta property="og:url" content="https://luckzip.com/lotto-statistics.html">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/png" href="/assets/favicon-48.png">
   <link rel="stylesheet" href="/assets/info-pages.css">
   <link rel="stylesheet" href="/assets/display-mode.css?v=20261107-1">
-  <link rel="stylesheet" href="/assets/lotto-statistics.css?v=20261121-1">
+  <link rel="stylesheet" href="/assets/lotto-statistics.css?v=20261207-1">
   <script src="/assets/reviews-config.js" defer></script>
   <script src="/assets/draws-api.js?v=20261104-1" defer></script>
-  <script src="/assets/draw-statistics.js?v=20261121-2" defer></script>
+  <script src="/assets/draw-statistics.js?v=20261207-1" defer></script>
 </head>
 <body>
   <header>
@@ -39,7 +39,19 @@
       <p id="drawStatisticsStatus" role="status"></p>
       <div id="drawStatisticsResult"></div>
       <noscript><p>통계를 조회하려면 JavaScript를 켜 주세요.</p></noscript>
-      <p class="statistics-source">출처는 <a href="https://www.dhlottery.co.kr/lt645/result">동행복권 추첨 결과</a>입니다. 보너스 번호는 집계에서 제외합니다. 지난 결과로 다음 당첨번호를 예측할 수는 없습니다.</p>
+      <section class="statistics-insight" id="consecutive-analysis" aria-labelledby="consecutiveAnalysisTitle" data-analysis-cutoff="1253">
+        <h2 id="consecutiveAnalysisTitle">연속 번호는 얼마나 자주 나왔을까요?</h2>
+        <p><span data-analysis-range>1~1,253회</span> 당첨번호에서 12·13처럼 연속 번호가 한 쌍 이상 나온 경우는 <strong data-analysis-pairs>649회(51.80%)</strong>였습니다. 이론 확률도 절반에 가까운 <strong>52.87%</strong>입니다.</p>
+        <p>12·13·14처럼 세 번호 이상이 이어진 경우는 <strong data-analysis-triples>68회(5.43%)</strong>, 이론 확률은 <strong>5.63%</strong>입니다. <a href="/">번호 생성기</a>의 ‘3개 이상 연속수 제외’ 조건은 이 경우를 걸러냅니다.</p>
+        <p class="statistics-analysis-date">기준 추첨일 <time datetime="2026-12-05" data-analysis-date>2026-12-05</time></p>
+        <details class="statistics-method">
+          <summary>집계 방법과 확률 계산</summary>
+          <p>보너스를 제외한 당첨번호 6개를 순서대로 놓고 이웃한 수의 차이가 1인 경우를 찾았습니다. 12·13·14처럼 여러 쌍이 보여도 그 회차는 한 번만 셉니다.</p>
+          <p>연속 번호가 없는 조합은 첫 번호를 두고 뒤의 다섯 번호에서 차례로 1, 2, 3, 4, 5를 빼면 1~40에서 6개를 고른 조합과 일대일로 대응합니다. 이 경우가 3,838,380개이므로, 연속 번호가 나올 확률은 (8,145,060 − 3,838,380) ÷ 8,145,060입니다.</p>
+          <p>세 번호 이상이 붙지 않은 조합을 세면 7,686,640개입니다. 전체에서 이를 빼면 세 번호 이상이 이어진 조합은 458,420개입니다. 과거 출현 횟수에 따라 다음 추첨 확률이 달라지지 않습니다.</p>
+        </details>
+      </section>
+      <p class="statistics-source"><a href="https://www.dhlottery.co.kr/lt645/result">동행복권 추첨 결과</a> 보관 자료에 행운설계소의 추가 등록 회차를 잇습니다. 모든 집계는 보너스 번호를 제외합니다.</p>
     </article>
   </main>
   <footer>

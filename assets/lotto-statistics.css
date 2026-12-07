@@ -40,4 +40,25 @@
 .draw-statistics-panel summary:focus-visible { outline: 3px solid #7357f6; }
 .draw-statistics-panel table { margin: 0 0 14px; }
 .draw-statistics-panel :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.statistics-insight {
+  margin-top: 26px;
+  padding: 18px 20px;
+  border: 1px solid #e7e0f2;
+  border-radius: 14px;
+  background: #fdfbff;
+}
+.statistics-insight h2 { margin-top: 0; }
+.statistics-insight strong { color: #4d348a; font-variant-numeric: tabular-nums; }
+.statistics-analysis-date { margin-bottom: 5px; font-size: 13px; }
+.statistics-method summary {
+  padding: 6px 0;
+  color: #553a96;
+  font-weight: 700;
+  cursor: pointer;
+}
+.statistics-method summary:focus-visible { outline: 3px solid #7357f6; }
+.statistics-method p { margin: 8px 0; font-size: 14px; }
 .statistics-source { margin: 22px 0 0; font-size: 13px; }
+@media (max-width: 600px) {
+  .statistics-insight { padding: 14px; }
+}

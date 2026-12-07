@@ -5,13 +5,18 @@
   const buttons = [...document.querySelectorAll('[data-statistics-period]')];
   const status = document.getElementById('drawStatisticsStatus');
   const result = document.getElementById('drawStatisticsResult');
+  const analysis = document.getElementById('consecutive-analysis');
   if (!buttons.length || !status || !result) return;
 
   const recentCount = 10;
   const requestBatchSize = 4;
   const sumRanges = [[21, 59], [60, 89], [90, 119], [120, 149], [150, 179], [180, 209], [210, 239], [240, 255]];
   const numberFormat = new Intl.NumberFormat('ko-KR');
+  const percentFormat = new Intl.NumberFormat('ko-KR', {
+    style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2,
+  });
   let archivePromise;
+  let currentRequest;
 
   async function loadArchive() {
     const response = await fetch('/assets/draw-history.json', { signal: AbortSignal.timeout?.(8000) });
@@ -60,13 +65,13 @@
     return { latest: null, unavailable: true };
   }
 
-  async function readSupplement(latest, firstRound, precedingDate) {
+  async function readSupplement(latest, firstRound, precedingDate, readRound) {
     const draws = [];
     for (let round = firstRound; round <= latest.draw_no; round += requestBatchSize) {
       const size = Math.min(requestBatchSize, latest.draw_no - round + 1);
       const batch = await Promise.allSettled(Array.from({ length: size }, (_, index) => {
         const requested = round + index;
-        return requested === latest.draw_no ? latest : api.get(requested);
+        return requested === latest.draw_no ? latest : readRound(requested);
       }));
       for (const entry of batch) {
         const draw = entry.value;
@@ -78,7 +83,7 @@
     return draws;
   }
 
-  async function selectDraws(period, archive, lookup) {
+  async function selectDraws(period, archive, lookup, readRound) {
     const { latest, unavailable } = lookup;
     const lastArchived = archive.at(-1);
     const archivedRound = lastArchived?.draw_no ?? 0;
@@ -97,7 +102,7 @@
     if (firstSelected < 1) return { draws: [], source: '', notice: '' };
     const firstSupplement = Math.max(firstSelected, archivedRound + 1);
     const earlier = archive.slice(firstSelected - 1);
-    const supplement = await readSupplement(latest, firstSupplement, earlier.at(-1)?.draw_date);
+    const supplement = await readSupplement(latest, firstSupplement, earlier.at(-1)?.draw_date, readRound);
     const complete = supplement.at(-1)?.draw_no === latest.draw_no;
     const gapNotice = '최신 회차까지 연속 자료를 확인하지 못했습니다.';
     if (!supplement.length || (recent && !complete)) {
@@ -115,11 +120,22 @@
     };
   }
 
+  function longestConsecutiveRun(numbers) {
+    let run = 1;
+    let longest = 1;
+    for (let index = 1; index < numbers.length; index += 1) {
+      run = numbers[index] === numbers[index - 1] + 1 ? run + 1 : 1;
+      longest = Math.max(longest, run);
+    }
+    return longest;
+  }
+
   function summarize(draws) {
     const frequency = Array(45).fill(0);
     const odd = Array(7).fill(0);
     const sum = Array(sumRanges.length).fill(0);
     let consecutive = 0;
+    let triples = 0;
 
     for (const { winning_numbers: numbers } of draws) {
       numbers.forEach(number => { frequency[number - 1] += 1; });
@@ -127,12 +143,63 @@
       const total = numbers.reduce((accumulator, number) => accumulator + number, 0);
       const range = sumRanges.findIndex(([low, high]) => total >= low && total <= high);
       sum[range] += 1;
-      if (numbers.some((number, index) => index > 0 && number - numbers[index - 1] === 1)) {
-        consecutive += 1;
-      }
+      const run = longestConsecutiveRun(numbers);
+      if (run >= 2) consecutive += 1;
+      if (run >= 3) triples += 1;
     }
 
-    return { frequency, odd, sum, consecutive: [consecutive, draws.length - consecutive] };
+    return { frequency, odd, sum, consecutive: [consecutive, draws.length - consecutive], triples };
+  }
+
+  function updateAnalysis(draws, stats) {
+    const last = draws.at(-1);
+    if (!analysis || !last || last.draw_no <= Number(analysis.dataset.analysisCutoff)) return;
+
+    const formatObserved = count => `${numberFormat.format(count)}회(${percentFormat.format(count / draws.length)})`;
+    analysis.dataset.analysisCutoff = last.draw_no;
+    analysis.querySelector('[data-analysis-range]').textContent = `1~${numberFormat.format(last.draw_no)}회`;
+    analysis.querySelector('[data-analysis-pairs]').textContent = formatObserved(stats.consecutive[0]);
+    analysis.querySelector('[data-analysis-triples]').textContent = formatObserved(stats.triples);
+    const date = analysis.querySelector('[data-analysis-date]');
+    date.dateTime = last.draw_date;
+    date.textContent = last.draw_date;
+  }
+
+  function readSelection(period) {
+    // Share the automatic analysis lookup and immediate user clicks, then check afresh on later clicks.
+    if (!currentRequest || (!currentRequest.inFlight && Date.now() - currentRequest.finishedAt >= 1000)) {
+      currentRequest = {
+        inputs: Promise.all([readArchive(), readLatest()]),
+        selections: new Map(),
+        rounds: new Map(),
+        inFlight: 0,
+        finishedAt: 0,
+      };
+    }
+
+    const request = currentRequest;
+    if (!request.selections.has(period)) {
+      const readRound = round => {
+        if (!request.rounds.has(round)) request.rounds.set(round, api.get(round));
+        return request.rounds.get(round);
+      };
+      request.inFlight += 1;
+      const selection = request.inputs.then(async ([archive, latest]) => {
+        const selected = await selectDraws(period, archive, latest, readRound);
+        const stats = summarize(selected.draws);
+        if (period === 'all') updateAnalysis(selected.draws, stats);
+        return { ...selected, stats };
+      }).finally(() => {
+        request.inFlight -= 1;
+        request.finishedAt = Date.now();
+      });
+      request.selections.set(period, selection);
+    }
+    return request.selections.get(period);
+  }
+
+  function refreshAnalysis() {
+    if (analysis) readSelection('all').catch(() => {});
   }
 
   function createText(tag, content) {
@@ -166,12 +233,11 @@
     return details;
   }
 
-  function render({ draws, source, notice }, period) {
+  function render({ draws, source, notice, stats }, period) {
     const first = draws[0];
     const last = draws.at(-1);
     const count = numberFormat.format(draws.length);
     const range = `${numberFormat.format(first.draw_no)}~${numberFormat.format(last.draw_no)}회`;
-    const stats = summarize(draws);
     result.append(
       createText('h2', period === 'recent' ? '최근 10회 집계' : '1회부터 집계'),
       createText('p', `${range} (${first.draw_date} ~ ${last.draw_date}) · 총 ${count}회`),
@@ -195,10 +261,12 @@
     status.textContent = '회차 자료를 확인하는 중입니다.';
 
     try {
-      const [archive, latest] = await Promise.all([readArchive(), readLatest()]);
-      const selection = await selectDraws(period, archive, latest);
+      const selection = await readSelection(period);
       if (selection.draws.length) {
         render(selection, period);
+        if (period === 'recent' && analysis && selection.draws.at(-1).draw_no > Number(analysis.dataset.analysisCutoff)) {
+          refreshAnalysis();
+        }
       } else {
         status.textContent = period === 'recent'
           ? '연속된 최근 10회 자료를 확인하지 못했습니다.'
@@ -215,4 +283,5 @@
     button.hidden = false;
     button.addEventListener('click', () => showStatistics(button));
   });
+  refreshAnalysis();
 }());

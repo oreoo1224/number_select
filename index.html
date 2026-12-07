@@ -76,6 +76,11 @@
     .home-statistics-link:hover{background:#eee7ff}
     .home-statistics-link:focus-visible{outline:3px solid #7357f6;outline-offset:3px}
     .home-ranks-guide{display:inline-flex;align-items:center;min-height:44px;padding:8px 4px;color:#674bdc;font-size:14px;font-weight:700;text-underline-offset:4px}
+    .home-combination-example{margin:0 0 22px;padding:14px 16px;border-left:3px solid #c7b4fb;border-radius:0 12px 12px 0;background:#f8f4ff;line-height:1.55}
+    .home-combination-example h2{margin:0 0 4px;font-size:15px}
+    .home-combination-example p{margin:0 0 6px;color:#5b5268;font-size:13px}
+    .home-combination-example a{font-size:13px}
+    .custom-combination-count{grid-column:1/-1;margin:0;color:#553a96;font-size:13px;font-weight:700;line-height:1.5}
     .fortune-card h2{font-size:20px;margin:0 0 8px}
     .fortune-link{padding:8px 0;min-height:44px;font-size:15px;text-decoration:underline;text-underline-offset:5px}
     .view-nav{margin:16px 0 0}
@@ -195,6 +200,11 @@
     </div>
     <a class="home-statistics-link" href="/lotto-statistics.html">당첨번호 통계 <span aria-hidden="true">→</span></a>
   </div>
+  <section class="home-combination-example" aria-labelledby="homeCombinationTitle">
+    <h2 id="homeCombinationTitle">번호 5개를 빼면 몇 조합이 남을까요?</h2>
+    <p>45개 중 5개를 빼고, 남은 40개에서 6개를 고르면 <strong>3,838,380개</strong> 조합이 나옵니다. ‘추첨하기’에서 내 번호로 계산할 수 있어요.</p>
+    <a class="link-inline" href="/guide.html#combinations">조합 수 계산법</a>
+  </section>
   </section>
   <div id="viewNav" class="view-nav" hidden><button id="goHome" class="text-btn" type="button">← 처음으로</button></div>
 
@@ -210,6 +220,7 @@
       <div class="custom-row"><label class="custom-label"><input id="includeEnabled" type="checkbox">필수 포함 번호</label><input id="includeNumbers" type="text" inputmode="decimal" aria-label="필수 포함 번호 입력" placeholder="예: 7, 21" disabled></div>
       <div class="custom-row"><label class="custom-label"><input id="excludeEnabled" type="checkbox">제외 번호</label><input id="excludeNumbers" type="text" inputmode="decimal" aria-label="제외 번호 입력" placeholder="예: 4, 13" disabled></div>
       <p class="custom-hint">1~45의 숫자를 쉼표·공백·마침표(.)로 구분해 주세요.</p>
+      <p id="statsCustomBase" class="custom-combination-count" role="status" hidden></p>
       <p id="customError" class="custom-error" role="alert"></p>
     </section>
     <details id="additionalConditions" class="additional-conditions">
@@ -295,7 +306,6 @@
         <div class="combo-stat"><div class="combo-stat-label">남는 비율</div><div id="statsRatio" class="combo-stat-value">—</div></div>
       </div>
       <div class="stats-progress"><span id="statsProgressBar"></span></div>
-      <p id="statsCustomBase" class="combo-stat-note" hidden></p>
       <p class="combo-stat-note">선택한 번호와 조건을 함께 적용하며, 여러 조건에 걸리는 조합은 한 번만 제외합니다.</p>
     </div>
       </div>
@@ -549,10 +559,25 @@ function combinationStatsFromFreq(activeMask){
   for(let mask=0;mask<256;mask++) if((mask & activeMask)===0) remaining += maskFrequency[mask] || 0;
   return {remaining, excluded:TOTAL_COMBINATIONS-remaining};
 }
+function combinations(poolSize, pickCount){
+  let total=1;
+  for(let i=1;i<=pickCount;i++) total=total*(poolSize-i+1)/i;
+  return total;
+}
+function updateCustomCombinationCount(){
+  const output=$('statsCustomBase');
+  try{
+    const {include,exclude}=customNumbers();
+    const hasCustom=include.length+exclude.length>0;
+    if(hasCustom){
+      const remaining=combinations(45-include.length-exclude.length,6-include.length);
+      output.textContent=`포함·제외 번호만 적용하면 ${fmt(remaining)}개가 남습니다.`;
+    }
+    output.hidden=!hasCustom;
+  }catch(_){output.hidden=true;}
+}
 function updateCombinationStats(){
   const activeMask=getActiveMask(), stats=combinationStatsFromFreq(activeMask);
-  const customBase = $('statsCustomBase');
-  customBase.hidden = true;
   $('statsTotal').textContent=fmt(TOTAL_COMBINATIONS);
   if((activeMask&4)&&!latestDraw){
     $('statsExcluded').textContent='확인 중'; $('statsRemaining').textContent='확인 중'; $('statsRatio').textContent='—';
@@ -563,11 +588,6 @@ function updateCombinationStats(){
   if(!stats){
     $('statsExcluded').textContent='계산 중'; $('statsRemaining').textContent='계산 중'; $('statsRatio').textContent='—';
     return;
-  }
-  const beforeRules = combinationStatsFromFreq(0).remaining;
-  if (beforeRules < TOTAL_COMBINATIONS) {
-    customBase.textContent = `포함·제외 번호만 지정하면 ${fmt(beforeRules)}개가 남습니다.`;
-    customBase.hidden = false;
   }
   $('statsExcluded').textContent=fmt(stats.excluded);
   $('statsRemaining').textContent=fmt(stats.remaining);
@@ -766,7 +786,7 @@ function generate(count, prev, existing, activeMask){
   const pool=Array.from({length:45},(_,i)=>i+1).filter(n=>!include.includes(n)&&!exclude.includes(n));
   const need=6-include.length,keys=new Set(existing.map(a=>a.join(','))),rows=[];
   const accept=row=>(failureMask(row,prev)&activeMask)===0&&!keys.has(row.join(','));
-  let possible=1;for(let i=1;i<=need;i++)possible=possible*(pool.length-i+1)/i;
+  const possible=combinations(pool.length,need);
   if(possible<=100000){
     const candidates=[];
     function walk(start,chosen){
@@ -919,6 +939,7 @@ function acceptReleasedRules(){ $('conflictModal').hidden=true;setStep(2);$('dra
 function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),1800); }
 
 function updateRuleUI(){
+  updateCustomCombinationCount();
   const count=activeRuleCount(); $('activeCount').textContent=`${count} / 8개 적용`; $('additionalCount').textContent=`${count}개 적용 중`; $('step1SummaryMain').textContent=count?`조건 ${count}개 적용`:'조건 없이 무작위 생성'; if(customSummary())$('step1SummaryMain').textContent=(count?'조건 '+count+'개 · ':'')+customSummary(); saveSettings(); updateReviewBox(); updateCombinationStats();
 }
 function updateReviewBox(){
